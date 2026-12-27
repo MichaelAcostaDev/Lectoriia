@@ -55,12 +55,17 @@ def extract_pdf_text(file_obj) -> Dict[str, object]:
             cleaned = re.sub(r"\s+", " ", text).strip()
             page_texts.append(cleaned)
 
-        full_text = "\n\n".join(f"[Página {idx}] {text}" for idx, text in enumerate(page_texts, start=1))
-        if not full_text.strip():
+        if not any(page_texts):
             raise PDFProcessingError(
                 "No readable text could be extracted. The PDF may be scanned, protected, or empty.",
                 "no_extractable_text",
             )
+
+        full_text = "\n\n".join(
+            f"[Página {idx}] {text}"
+            for idx, text in enumerate(page_texts, start=1)
+            if text
+        )
 
         return {
             "file_name": file_name,

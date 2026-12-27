@@ -1,12 +1,12 @@
 import unittest
 from unittest.mock import patch
 
-import ai_utils
+import text_analysis
 
 
 class DocumentChunkingTests(unittest.TestCase):
     def test_chunks_preserve_pdf_page_references(self):
-        chunks = ai_utils.chunk_document(
+        chunks = text_analysis.chunk_document(
             "",
             pages=["A " * 800, "B " * 650],
             max_chars=500,
@@ -22,9 +22,9 @@ class DocumentChunkingTests(unittest.TestCase):
         self.assertGreaterEqual(page_two_text.count("B"), 650)
 
     def test_oversized_document_returns_explicit_error(self):
-        with patch.object(ai_utils, "MAX_DOCUMENT_CHARS", 5):
-            with self.assertRaises(ai_utils.AIServiceError) as error:
-                ai_utils.chunk_document("123456")
+        with patch.object(text_analysis, "MAX_DOCUMENT_CHARS", 5):
+            with self.assertRaises(text_analysis.AIServiceError) as error:
+                text_analysis.chunk_document("123456")
 
         self.assertEqual(error.exception.code, "document_too_large")
         self.assertEqual(error.exception.status_code, 413)
@@ -32,28 +32,28 @@ class DocumentChunkingTests(unittest.TestCase):
     def test_long_manual_over_previous_limits_is_accepted(self):
         pages = ["Driving rules " * 400] * 33
 
-        chunks = ai_utils.chunk_document("", pages=pages)
+        chunks = text_analysis.chunk_document("", pages=pages)
 
         self.assertEqual(len(chunks), 33)
         self.assertGreater(sum(len(page) for page in pages), 180_000)
 
     def test_chunk_count_limit_is_enforced(self):
-        with patch.object(ai_utils, "MAX_DOCUMENT_CHUNKS", 2):
-            with self.assertRaises(ai_utils.AIServiceError) as error:
-                ai_utils.chunk_document("", pages=["First page", "Second page", "Third page"])
+        with patch.object(text_analysis, "MAX_DOCUMENT_CHUNKS", 2):
+            with self.assertRaises(text_analysis.AIServiceError) as error:
+                text_analysis.chunk_document("", pages=["First page", "Second page", "Third page"])
 
         self.assertEqual(error.exception.code, "document_too_large")
         self.assertEqual(error.exception.status_code, 413)
 
     def test_chunk_limit_is_rejected_as_chunks_are_created(self):
-        with patch.object(ai_utils, "MAX_DOCUMENT_CHUNKS", 1):
-            with self.assertRaises(ai_utils.AIServiceError) as error:
-                ai_utils.chunk_document("", pages=["A " * 7_000], max_chars=100, overlap=0)
+        with patch.object(text_analysis, "MAX_DOCUMENT_CHUNKS", 1):
+            with self.assertRaises(text_analysis.AIServiceError) as error:
+                text_analysis.chunk_document("", pages=["A " * 7_000], max_chars=100, overlap=0)
 
         self.assertEqual(error.exception.code, "document_too_large")
 
     def test_extracts_page_markers_from_legacy_document_text(self):
-        chunks = ai_utils.chunk_document("[Página 2] Second page.\n[Página 3] Third page.")
+        chunks = text_analysis.chunk_document("[Página 2] Second page.\n[Página 3] Third page.")
 
         self.assertEqual([chunk["page_start"] for chunk in chunks], [2, 3])
 
@@ -65,7 +65,7 @@ class LocalAnalysisTests(unittest.TestCase):
             "Los estudiantes aprenden en la escuela y la universidad."
         )
 
-        result = ai_utils.analyze_document(text)
+        result = text_analysis.analyze_document(text)
 
         self.assertLess(len(result["summary"]["summary"]), len(text))
         self.assertIn("estudiantes", result["keywords"]["keywords"])
@@ -77,7 +77,7 @@ class LocalAnalysisTests(unittest.TestCase):
         self.assertEqual(result["language"], "es")
 
     def test_pdf_references_are_preserved_for_analysis(self):
-        result = ai_utils.analyze_document(
+        result = text_analysis.analyze_document(
             "",
             pages=[
                 "La historia describe una antigua ciudad.",
@@ -95,7 +95,7 @@ class LocalAnalysisTests(unittest.TestCase):
             "Los volcanes se forman por el movimiento de placas tectónicas. "
         ) * 12
 
-        result = ai_utils.summarize_text(text)
+        result = text_analysis.summarize_text(text)
 
         self.assertLess(len(result["summary"]), len(text))
         self.assertIn("volcanes", result["summary"])
@@ -108,7 +108,7 @@ class LocalAnalysisTests(unittest.TestCase):
             "Visitors can ask staff for directions."
         )
 
-        summary = ai_utils.summarize_text(text)["summary"]
+        summary = text_analysis.summarize_text(text)["summary"]
 
         self.assertLess(len(summary), len(text))
         self.assertIn("rare maps", summary)
@@ -120,16 +120,16 @@ class LocalAnalysisTests(unittest.TestCase):
             "La energía renovable impulsa estas redes."
         )
 
-        keywords = ai_utils.extract_keywords(text)["keywords"]
+        keywords = text_analysis.extract_keywords(text)["keywords"]
 
         self.assertIn("renewable energy", keywords[:3])
         self.assertTrue(any("energía" in keyword for keyword in keywords))
 
     def test_classification_includes_relative_evidence_and_unclassified_text(self):
-        result = ai_utils.classify_text(
+        result = text_analysis.classify_text(
             "The wetland ecosystem is harmed by climate pollution; conservation protects wildlife."
         )["labels"]
-        other = ai_utils.classify_text("A collection of unrelated words without a clear theme.")["labels"]
+        other = text_analysis.classify_text("A collection of unrelated words without a clear theme.")["labels"]
 
         self.assertEqual(result[0]["label"], "Environment")
         self.assertTrue(result[0]["evidence"])
@@ -137,7 +137,7 @@ class LocalAnalysisTests(unittest.TestCase):
         self.assertEqual(other[0]["label"], "Other")
 
     def test_question_retrieves_synonymous_causal_evidence_with_page_reference(self):
-        result = ai_utils.answer_question(
+        result = text_analysis.answer_question(
             "What caused the decline in the population?",
             "",
             pages=[
@@ -173,7 +173,7 @@ class LocalAnalysisTests(unittest.TestCase):
 
         for question, document, definition, types in examples:
             with self.subTest(question=question):
-                result = ai_utils.answer_question(question, document)
+                result = text_analysis.answer_question(question, document)
 
                 self.assertIn(definition, result["answer"])
                 self.assertNotIn(types, result["answer"])
@@ -195,7 +195,7 @@ class LocalAnalysisTests(unittest.TestCase):
         ]
         for question, document, expected in examples:
             with self.subTest(question=question):
-                result = ai_utils.answer_question(question, document)
+                result = text_analysis.answer_question(question, document)
 
                 self.assertIn(expected, result["answer"])
 
@@ -221,13 +221,13 @@ class LocalAnalysisTests(unittest.TestCase):
         ]
         for question, pages, definition in examples:
             with self.subTest(question=question):
-                result = ai_utils.answer_question(question, "", pages=pages)
+                result = text_analysis.answer_question(question, "", pages=pages)
 
                 self.assertIn(definition, result["answer"])
                 self.assertEqual(result["references"], [5])
 
     def test_question_uses_conversation_context_for_follow_up(self):
-        result = ai_utils.answer_question(
+        result = text_analysis.answer_question(
             "Can you explain that further?",
             "The restoration plan rebuilds wetlands by planting native reeds. The plan protects nesting habitat.",
             [
@@ -241,13 +241,13 @@ class LocalAnalysisTests(unittest.TestCase):
         self.assertNotEqual(result["answer_type"], "not_found")
 
     def test_ambiguous_follow_up_requests_clarification_without_history(self):
-        result = ai_utils.answer_question("Can you explain that?", "The document is about local gardens.")
+        result = text_analysis.answer_question("Can you explain that?", "The document is about local gardens.")
 
         self.assertEqual(result["answer_type"], "clarification")
         self.assertFalse(result["references"])
 
     def test_date_intent_finds_explicit_year(self):
-        result = ai_utils.answer_question(
+        result = text_analysis.answer_question(
             "When was the treaty signed?",
             "The treaty was signed in 1848 by the two neighboring states.",
         )
@@ -255,7 +255,7 @@ class LocalAnalysisTests(unittest.TestCase):
         self.assertIn("1848", result["answer"])
 
     def test_question_answers_with_matching_extracts_and_page_reference(self):
-        result = ai_utils.answer_question(
+        result = text_analysis.answer_question(
             "¿Qué estudian los investigadores?",
             "",
             pages=[
@@ -269,7 +269,7 @@ class LocalAnalysisTests(unittest.TestCase):
         self.assertEqual(result["source"], "local")
 
     def test_question_reports_insufficient_evidence_without_inventing_answer(self):
-        result = ai_utils.answer_question(
+        result = text_analysis.answer_question(
             "¿Quién ganó el torneo?",
             "El documento describe el clima y las estaciones del año.",
         )
@@ -278,15 +278,15 @@ class LocalAnalysisTests(unittest.TestCase):
         self.assertEqual(result["references"], [])
 
     def test_analysis_has_no_external_http_client_dependency(self):
-        result = ai_utils.analyze_document(
+        result = text_analysis.analyze_document(
             "La ciencia estudia la naturaleza y sus fenómenos."
         )
         self.assertEqual(result["summary"]["source"], "local")
-        self.assertFalse(hasattr(ai_utils, "requests"))
+        self.assertFalse(hasattr(text_analysis, "requests"))
 
     def test_empty_document_is_rejected(self):
-        with self.assertRaises(ai_utils.AIServiceError) as error:
-            ai_utils.analyze_document("")
+        with self.assertRaises(text_analysis.AIServiceError) as error:
+            text_analysis.analyze_document("")
 
         self.assertEqual(error.exception.code, "empty_document")
         self.assertEqual(error.exception.status_code, 400)

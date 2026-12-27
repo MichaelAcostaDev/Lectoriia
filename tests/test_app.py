@@ -1,7 +1,7 @@
 import io
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from app import app
 
@@ -22,8 +22,8 @@ class FlaskRoutesTests(unittest.TestCase):
             {"mode": "local", "external_model": False},
         )
 
-    def test_legacy_ai_health_endpoint_reports_local_engine_without_authentication(self):
-        response = self.client.post("/api/health/ai")
+    def test_analysis_health_endpoint_reports_local_engine_without_authentication(self):
+        response = self.client.post("/api/health/analysis")
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
@@ -222,6 +222,55 @@ class FlaskRoutesTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 413)
         self.assertEqual(response.get_json()["code"], "file_too_large")
+
+    def test_pdf_upload_rejects_corrupt_pdf(self):
+        response = self.client.post(
+            "/api/upload-pdf",
+            data={"file": (io.BytesIO(b"this is not a PDF"), "corrupt.pdf")},
+            content_type="multipart/form-data",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.get_json()["code"], "invalid_pdf")
+
+    @patch("pdf_utils.PdfReader")
+    def test_pdf_upload_rejects_pdf_without_extractable_text(self, pdf_reader):
+        pdf_reader.return_value.pages = [
+            Mock(extract_text=lambda: "")
+        ]
+
+        response = self.client.post(
+            "/api/upload-pdf",
+            data={"file": (io.BytesIO(b"%PDF-1.4"), "scanned.pdf")},
+            content_type="multipart/form-data",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.get_json()["code"], "no_extractable_text")
+
+    def test_unicode_document_text_is_supported(self):
+        response = self.client.post(
+            "/api/analyze-text",
+            json={"text": "La energía solar protege los bosques. Jóvenes de Japón estudian 日本語."},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("energía", response.get_json()["keywords"]["keywords"])
+
+    def test_malformed_pages_and_history_are_rejected(self):
+        pages_response = self.client.post(
+            "/api/analyze-text",
+            json={"text": "Texto válido", "pages": "not-a-list"},
+        )
+        history_response = self.client.post(
+            "/api/ask-question",
+            json={"question": "¿Qué dice?", "context": "Texto válido", "history": "not-a-list"},
+        )
+
+        self.assertEqual(pages_response.status_code, 400)
+        self.assertEqual(pages_response.get_json()["code"], "invalid_request")
+        self.assertEqual(history_response.status_code, 400)
+        self.assertEqual(history_response.get_json()["code"], "invalid_request")
 
 
 if __name__ == "__main__":

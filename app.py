@@ -7,7 +7,7 @@ from flask import Flask, jsonify, make_response, render_template, request
 from dotenv import load_dotenv
 from werkzeug.exceptions import RequestEntityTooLarge
 
-from ai_utils import (
+from text_analysis import (
     AIServiceError,
     answer_question,
     analyze_document,
@@ -133,7 +133,7 @@ def health():
     )
 
 
-@app.route("/api/health/ai", methods=["POST"])
+@app.route("/api/health/analysis", methods=["POST"])
 def local_analysis_health():
     return jsonify(
         {

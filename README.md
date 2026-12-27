@@ -17,7 +17,7 @@
     <img src="https://img.shields.io/badge/open%20lectoriia-3977A8?style=for-the-badge&logo=readme&logoColor=white" alt="Open lectoriia">
   </a>
   &nbsp;
-  <a href="https://github.com/MichaelAcostaDev/LectorIA">
+  <a href="https://github.com/MichaelAcostaDev/Lectoriia">
     <img src="https://img.shields.io/badge/EXPLORE%20THE%20PROJECT-202B3A?style=for-the-badge&logo=github&logoColor=white" alt="Explore the project on GitHub">
   </a>
 
@@ -48,6 +48,29 @@ No complicated workflow. Just your document, a clearer view, and a path back to 
 <br>
 
 ## A clearer first read
+
+<table>
+  <tr>
+    <td width="50%">
+      <strong>Desktop workspace</strong><br><br>
+      <img src="static/screenshots/lectoriia-home.png" alt="lectoriia desktop workspace">
+    </td>
+    <td width="50%">
+      <strong>Document analysis</strong><br><br>
+      <img src="static/screenshots/lectoriia-analysis.png" alt="lectoriia document analysis results">
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <strong>Evidence-based questions</strong><br><br>
+      <img src="static/screenshots/lectoriia-questions.png" alt="lectoriia question answer with document evidence">
+    </td>
+    <td width="50%">
+      <strong>Mobile layout</strong><br><br>
+      <img src="static/screenshots/lectoriia-mobile.png" alt="lectoriia mobile layout">
+    </td>
+  </tr>
+</table>
 
 <table>
   <tr>
@@ -137,6 +160,6 @@ lectoriia is here to make the first step easier: to help you see the shape of a 
   <sub>
     lectoriia is open source under the <a href="LICENSE">MIT License</a>.
     &nbsp;·&nbsp;
-    <a href="https://github.com/MichaelAcostaDev/LectorIA">View the project on GitHub</a>
+    <a href="https://github.com/MichaelAcostaDev/Lectoriia">View the project on GitHub</a>
   </sub>
 </div>
